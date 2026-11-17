@@ -1,6 +1,7 @@
 const translations = {
   fr: {
     'app.subtitle': 'Signez vos PDF en quelques secondes',
+    'app.about': 'Découvrir Easy-pdfSign',
     'app.outlines': 'Contours',
     'app.newPdf': 'Nouveau PDF',
     'app.draw': 'Dessiner',
@@ -48,6 +49,7 @@ const translations = {
   },
   en: {
     'app.subtitle': 'Sign your PDFs in seconds',
+    'app.about': 'About Easy-pdfSign',
     'app.outlines': 'Outlines',
     'app.newPdf': 'New PDF',
     'app.draw': 'Draw',
