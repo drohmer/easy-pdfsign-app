@@ -296,6 +296,28 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
 
   return (
     <div ref={containerRef} className={`flex flex-col gap-6 ${!toolActive && zoom > 1 ? 'cursor-grab' : ''}`}>
+      {rectMode && (
+        // Step banner, kept in view while scrolling; zero height and a negative
+        // margin so it neither pushes the pages down nor adds a flex gap.
+        <div className="sticky top-0 z-20 h-0 -mb-6 flex items-start justify-center pointer-events-none">
+          <div
+            data-rect-hint
+            role="status"
+            className="pointer-events-auto mt-1 mx-2 max-w-full flex items-center gap-3 rounded-2xl bg-blue-600 text-white text-xs sm:text-sm leading-snug shadow-lg pl-4 pr-1.5 py-1.5"
+          >
+            <span className="flex items-center gap-2">
+              <span className="w-3 h-3 shrink-0 border-2 border-dashed border-white" />
+              {t(rectDraft ? 'rect.step2' : 'rect.step1')}
+            </span>
+            <button
+              onClick={onRectModeOff}
+              className="shrink-0 rounded-full bg-white/20 hover:bg-white/30 px-3 py-0.5 cursor-pointer"
+            >
+              {t('rect.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
       <Document
         file={pdfFile}
         onLoadSuccess={onDocumentLoadSuccess}

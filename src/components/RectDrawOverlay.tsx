@@ -97,7 +97,8 @@ export function RectDrawOverlay({ pageNumber, pageWidth, draft, onDraftChange, o
     <div
       ref={ref}
       data-rect-overlay
-      className="absolute inset-0 cursor-crosshair select-none"
+      // Tinted and framed so it is obvious the pages are waiting for a rectangle.
+      className="absolute inset-0 cursor-crosshair select-none bg-blue-500/5 ring-2 ring-inset ring-blue-300"
       style={{ touchAction: 'none' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -113,6 +114,14 @@ export function RectDrawOverlay({ pageNumber, pageWidth, draft, onDraftChange, o
             width: Math.abs(draft.x1 - draft.x0) * pageWidth,
             height: Math.abs(draft.y1 - draft.y0) * pageWidth,
           }}
+        />
+      )}
+      {show && (
+        // Marks the first corner, which a zero-size preview would not show.
+        <div
+          data-rect-anchor
+          className="absolute pointer-events-none w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full bg-blue-500 ring-2 ring-white"
+          style={{ left: draft.x0 * pageWidth, top: draft.y0 * pageWidth }}
         />
       )}
     </div>
