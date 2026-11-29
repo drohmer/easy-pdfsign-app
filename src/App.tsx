@@ -36,7 +36,6 @@ function App() {
   const [visiblePage, setVisiblePage] = useState(1)
   const visiblePageRef = useRef(visiblePage)
   visiblePageRef.current = visiblePage
-  const [pageWidth, setPageWidth] = useState(612)
   const [showOutlines, setShowOutlines] = useState(false)
   const [suggestedPlacements, setSuggestedPlacements] = useState<SignaturePlacement[]>([])
   const [zoom, setZoom] = useState(1)
@@ -331,7 +330,7 @@ function App() {
           </div>
 
           {/* Actions */}
-          <ExportButton pdfData={pdfData} elements={elements} fileName={pdfFile?.name || 'signed.pdf'} displayPageWidth={pageWidth} />
+          <ExportButton pdfData={pdfData} elements={elements} fileName={pdfFile?.name || 'signed.pdf'} />
           {langToggle}
         </div>
       </header>
@@ -370,7 +369,6 @@ function App() {
             onVisiblePageChange={setVisiblePage}
             onAddElement={addElement}
             onSignatureImageSet={handleSignatureDrop}
-            onPageWidthChange={setPageWidth}
             showOutlines={showOutlines}
             suggestedPlacements={filteredPlacements}
             signatureImage={signatureImage}

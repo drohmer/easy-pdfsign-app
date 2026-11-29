@@ -3,13 +3,12 @@ import { PDFDocument } from 'pdf-lib'
 import { pdfjs } from 'react-pdf'
 import type { SignatureElement } from '../App'
 import { useLanguage } from '../i18n'
-import { DEFAULT_RECT_COLOR, DEFAULT_TEXT_COLOR } from '../utils/constants'
+import { DEFAULT_RECT_COLOR, DEFAULT_TEXT_COLOR, TEXT_FONT_FAMILY, TEXT_REF_PAGE_WIDTH } from '../utils/constants'
 
 interface Props {
   pdfData: Uint8Array
   elements: SignatureElement[]
   fileName: string
-  displayPageWidth: number
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -21,7 +20,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-export function ExportButton({ pdfData, elements, fileName, displayPageWidth }: Props) {
+export function ExportButton({ pdfData, elements, fileName }: Props) {
   const { t } = useLanguage()
   const [exporting, setExporting] = useState(false)
 
@@ -43,8 +42,11 @@ export function ExportButton({ pdfData, elements, fileName, displayPageWidth }: 
         const nativeW = nativeViewport.width
         const nativeH = nativeViewport.height
 
-        // The display renders at displayPageWidth pixels wide.
-        // displayScale = displayPageWidth / nativeW
+        // Rendered as if the page were displayed at the reference width, not
+        // at the current zoom: element coordinates and text sizes are all
+        // relative to the page, so the result (and its resolution) no longer
+        // depends on the zoom level when exporting.
+        const displayPageWidth = TEXT_REF_PAGE_WIDTH
         // We render the canvas at qualityScale × display size.
         const canvasScale = (displayPageWidth / nativeW) * qualityScale
         const renderViewport = pdfPage.getViewport({ scale: canvasScale })
@@ -109,13 +111,19 @@ export function ExportButton({ pdfData, elements, fileName, displayPageWidth }: 
               ctx.drawImage(img, drawX, drawY, drawW, drawH)
             }
           } else {
-            const fontSize = (el.fontSize ?? 14) * qualityScale
-            ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+            // At the reference width the text scale is 1 (see textScale).
+            const s = 1
+            const displayFontPx = (el.fontSize ?? 14) * s
+            ctx.font = `${displayFontPx * qualityScale}px ${TEXT_FONT_FAMILY}`
             ctx.fillStyle = el.color || DEFAULT_TEXT_COLOR
             ctx.textBaseline = 'top'
-            // Match CSS offsets: border-2 (2px) + px-1 (4px) = 6px horizontal,
-            // border-2 (2px) + py-0.5 (2px) + half-leading (3.5px) = 7.5px vertical
-            ctx.fillText(el.content, x + 6 * qualityScale, y + 7.5 * qualityScale)
+            // Match CSS offsets: border-2 (2px) + padding-left (4px, scaled)
+            // horizontally; border-2 (2px) + padding-top (2px, scaled) +
+            // half-leading (a quarter of the font size, line-height 1.5)
+            // vertically — 6px and 7.5px for 14px text at the reference width.
+            const dx = 2 + 4 * s
+            const dy = 2 + 2 * s + displayFontPx / 4
+            ctx.fillText(el.content, x + dx * qualityScale, y + dy * qualityScale)
           }
         }
 
@@ -143,7 +151,7 @@ export function ExportButton({ pdfData, elements, fileName, displayPageWidth }: 
     } finally {
       setExporting(false)
     }
-  }, [pdfData, elements, fileName, displayPageWidth, t])
+  }, [pdfData, elements, fileName, t])
 
   return (
     <button

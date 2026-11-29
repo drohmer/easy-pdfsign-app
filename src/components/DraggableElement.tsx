@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, useState, memo } from 'react'
 import type { SignatureElement } from '../App'
-import { DEFAULT_RECT_COLOR, DEFAULT_TEXT_COLOR } from '../utils/constants'
+import { DEFAULT_RECT_COLOR, DEFAULT_TEXT_COLOR, TEXT_FONT_FAMILY, textScale } from '../utils/constants'
 
 interface Props {
   element: SignatureElement
@@ -68,6 +68,9 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
   // text elements are sized by their content instead.
   const isText = element.type !== 'signature' && element.type !== 'drawing' && !isRect
   const fontSize = element.fontSize ?? DEFAULT_FONT_SIZE
+  // Size on screen: the font size and its padding follow the page width.
+  const scale = textScale(containerWidth)
+  const fontPx = fontSize * scale
 
   const pixelX = element.x * containerWidth
   const pixelY = element.y * containerWidth
@@ -277,15 +280,15 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
             if (e.key === 'Enter') commitEdit()
             if (e.key === 'Escape') { setEditText(element.content); setIsEditing(false) }
           }}
-          className="w-full h-full bg-white/80 border-none outline-none px-1"
-          style={{ fontSize, color: element.color || DEFAULT_TEXT_COLOR }}
+          className="w-full h-full bg-white/80 border-none outline-none"
+          style={{ fontSize: fontPx, fontFamily: TEXT_FONT_FAMILY, padding: `0 ${4 * scale}px`, color: element.color || DEFAULT_TEXT_COLOR }}
         />
       )
     }
     return (
       <span
-        className="leading-normal whitespace-nowrap select-none pointer-events-none px-1 py-0.5"
-        style={{ fontSize, color: element.color || DEFAULT_TEXT_COLOR }}
+        className="leading-normal whitespace-nowrap select-none pointer-events-none"
+        style={{ fontSize: fontPx, fontFamily: TEXT_FONT_FAMILY, padding: `${2 * scale}px ${4 * scale}px`, color: element.color || DEFAULT_TEXT_COLOR }}
       >
         {element.content}
       </span>

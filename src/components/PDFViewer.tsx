@@ -37,7 +37,6 @@ interface Props extends ElementProps, DrawingProps {
   zoom: number
   showOutlines: boolean
   onVisiblePageChange: (page: number) => void
-  onPageWidthChange: (width: number) => void
   onSignatureImageSet: (dataUrl: string) => void
 }
 
@@ -77,7 +76,7 @@ function PageDrawingOverlay({ pageNumber, pageWidth, penColor, onDrawingComplete
   )
 }
 
-export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateElement, onRemoveElement, onVisiblePageChange, onAddElement, onSignatureImageSet, onPageWidthChange, showOutlines, suggestedPlacements, signatureImage, sigRatio, zoom, drawingMode, penColor, onDrawingModeOff, rectMode, onRectModeOff, onCopy, selectedElementId, onSelectElement }: Props) {
+export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateElement, onRemoveElement, onVisiblePageChange, onAddElement, onSignatureImageSet, showOutlines, suggestedPlacements, signatureImage, sigRatio, zoom, drawingMode, penColor, onDrawingModeOff, rectMode, onRectModeOff, onCopy, selectedElementId, onSelectElement }: Props) {
   const { t } = useLanguage()
   const [numPages, setNumPages] = useState(0)
   const [pageWidth, setPageWidth] = useState(612)
@@ -148,7 +147,6 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
         const base = Math.min(available, 800)
         const w = Math.round(base * zoom)
         setPageWidth(w)
-        onPageWidthChange(w)
       }
     }
     updateWidth()
@@ -167,7 +165,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [onPageWidthChange, zoom])
+  }, [zoom])
 
   // Track which page is most visible in the viewport
   useEffect(() => {
