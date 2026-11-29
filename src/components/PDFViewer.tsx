@@ -2,10 +2,12 @@ import { useState, useCallback, useRef, useEffect, useMemo, memo } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import { DraggableElement } from './DraggableElement'
 import { DrawingCanvas } from './DrawingCanvas'
+import { RectDrawOverlay } from './RectDrawOverlay'
+import { draftToBox, type RectDraft } from '../utils/rectDraft'
 import type { SignatureElement } from '../App'
 import type { SignaturePlacement } from '../utils/pdfAnalysis'
 import { useLanguage } from '../i18n'
-import { DEFAULT_SIG_WIDTH_DROP } from '../utils/constants'
+import { DEFAULT_RECT_COLOR, DEFAULT_SIG_WIDTH_DROP } from '../utils/constants'
 
 pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
@@ -23,6 +25,8 @@ interface DrawingProps {
   drawingMode: boolean
   penColor: string
   onDrawingModeOff: () => void
+  rectMode: boolean
+  onRectModeOff: () => void
 }
 
 interface Props extends ElementProps, DrawingProps {
@@ -73,7 +77,7 @@ function PageDrawingOverlay({ pageNumber, pageWidth, penColor, onDrawingComplete
   )
 }
 
-export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateElement, onRemoveElement, onVisiblePageChange, onAddElement, onSignatureImageSet, onPageWidthChange, showOutlines, suggestedPlacements, signatureImage, sigRatio, zoom, drawingMode, penColor, onDrawingModeOff, onCopy, selectedElementId, onSelectElement }: Props) {
+export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateElement, onRemoveElement, onVisiblePageChange, onAddElement, onSignatureImageSet, onPageWidthChange, showOutlines, suggestedPlacements, signatureImage, sigRatio, zoom, drawingMode, penColor, onDrawingModeOff, rectMode, onRectModeOff, onCopy, selectedElementId, onSelectElement }: Props) {
   const { t } = useLanguage()
   const [numPages, setNumPages] = useState(0)
   const [pageWidth, setPageWidth] = useState(612)
@@ -82,9 +86,10 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
   // Panning (grab to scroll) — only when zoomed in and not drawing
   const isPanning = useRef(false)
   const panStart = useRef({ x: 0, y: 0, scrollX: 0, scrollY: 0 })
+  const toolActive = drawingMode || rectMode
 
   useEffect(() => {
-    if (drawingMode) return
+    if (toolActive) return
     const scrollEl = containerRef.current?.closest('main') as HTMLElement | null
     if (!scrollEl) return
 
@@ -127,7 +132,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
-  }, [drawingMode])
+  }, [toolActive])
 
   // Pass a copy to react-pdf so the original Uint8Array isn't detached by the worker
   const pdfFile = useMemo(() => ({ data: pdfData.slice() }), [pdfData])
@@ -247,8 +252,50 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
     })
   }, [onAddElement, penColor])
 
+  // Rectangle tool: the rectangle being traced, if any (see RectDrawOverlay).
+  const [rectDraft, setRectDraft] = useState<RectDraft | null>(null)
+  const rectDraftRef = useRef(rectDraft)
+  useEffect(() => { rectDraftRef.current = rectDraft }, [rectDraft])
+  // Leaving or re-entering the tool starts from a clean slate.
+  const [prevRectMode, setPrevRectMode] = useState(rectMode)
+  if (rectMode !== prevRectMode) {
+    setPrevRectMode(rectMode)
+    setRectDraft(null)
+  }
+
+  // Escape drops the corner already placed; with nothing in progress it
+  // leaves the tool, like it does for free drawing.
+  useEffect(() => {
+    if (!rectMode) return
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (rectDraftRef.current) setRectDraft(null)
+      else onRectModeOff()
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [rectMode, onRectModeOff])
+
+  // It defaults to white (the "mask something out" case); the colour is then
+  // editable from the header swatch, which acts on the selection — so the new
+  // rectangle is selected straight away.
+  const handleRectComplete = useCallback((draft: RectDraft) => {
+    const id = crypto.randomUUID()
+    onAddElement({
+      id,
+      type: 'rect',
+      ...draftToBox(draft),
+      content: '',
+      page: draft.page,
+      color: DEFAULT_RECT_COLOR,
+    })
+    setRectDraft(null)
+    onRectModeOff()
+    onSelectElement(id)
+  }, [onAddElement, onRectModeOff, onSelectElement])
+
   return (
-    <div ref={containerRef} className={`flex flex-col gap-6 ${!drawingMode && zoom > 1 ? 'cursor-grab' : ''}`}>
+    <div ref={containerRef} className={`flex flex-col gap-6 ${!toolActive && zoom > 1 ? 'cursor-grab' : ''}`}>
       <Document
         file={pdfFile}
         onLoadSuccess={onDocumentLoadSuccess}
@@ -346,6 +393,15 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
                 penColor={penColor}
                 onDrawingComplete={handleDrawingComplete}
                 onCancel={onDrawingModeOff}
+              />
+            )}
+            {rectMode && (
+              <RectDrawOverlay
+                pageNumber={i + 1}
+                pageWidth={pageWidth}
+                draft={rectDraft}
+                onDraftChange={setRectDraft}
+                onComplete={handleRectComplete}
               />
             )}
           </div>

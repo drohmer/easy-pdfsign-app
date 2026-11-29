@@ -6,14 +6,7 @@ import { ExportButton } from './components/ExportButton'
 import { useLanguage } from './i18n'
 import { analyzePdfForSignature, type SignaturePlacement } from './utils/pdfAnalysis'
 import { safeGet, safeSet } from './utils/storage'
-import { getVisibleY } from './utils/viewport'
-import {
-  DEFAULT_RECT_COLOR,
-  DEFAULT_RECT_HEIGHT,
-  DEFAULT_RECT_WIDTH,
-  DEFAULT_TEXT_COLOR,
-  TEXT_FIELD_X,
-} from './utils/constants'
+import { DEFAULT_TEXT_COLOR } from './utils/constants'
 
 export interface SignatureElement {
   id: string
@@ -47,6 +40,7 @@ function App() {
   const [suggestedPlacements, setSuggestedPlacements] = useState<SignaturePlacement[]>([])
   const [zoom, setZoom] = useState(1)
   const [drawingMode, setDrawingMode] = useState(false)
+  const [rectMode, setRectMode] = useState(false)
   const [penColor, setPenColor] = useState(DEFAULT_TEXT_COLOR)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [copiedElement, setCopiedElement] = useState<SignatureElement | null>(null)
@@ -73,6 +67,7 @@ function App() {
   }, [])
 
   const handleDrawingModeOff = useCallback(() => setDrawingMode(false), [])
+  const handleRectModeOff = useCallback(() => setRectMode(false), [])
 
   const hasSignature = useMemo(() => elements.some(e => e.type === 'signature'), [elements])
   const filteredPlacements = useMemo(
@@ -109,24 +104,6 @@ function App() {
       document.querySelector(`[data-page="${element.page}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }, [])
-
-  // A rectangle is a box, not a text run: it carries its own width/height and
-  // lands in the middle of the visible area, ready to be dragged onto its target.
-  // It defaults to white (the "mask something out" case); the colour is then
-  // editable per-element from the swatch that appears on hover.
-  const addRect = useCallback(() => {
-    addElement({
-      id: crypto.randomUUID(),
-      type: 'rect',
-      x: TEXT_FIELD_X,
-      y: getVisibleY(visiblePageRef.current),
-      width: DEFAULT_RECT_WIDTH,
-      height: DEFAULT_RECT_HEIGHT,
-      content: '',
-      page: visiblePageRef.current,
-      color: DEFAULT_RECT_COLOR,
-    })
-  }, [addElement])
 
   useEffect(() => {
     if (!copiedElement) return
@@ -263,7 +240,7 @@ function App() {
           {/* Drawing tools */}
           <div className="flex items-center gap-1.5 border border-gray-200 rounded-lg px-2 py-1">
             <button
-              onClick={() => setDrawingMode(d => !d)}
+              onClick={() => { setDrawingMode(d => !d); setRectMode(false) }}
               className={`px-2.5 py-1 text-xs sm:text-sm rounded transition-colors cursor-pointer ${
                 drawingMode
                   ? 'bg-blue-100 text-blue-600 font-medium'
@@ -283,9 +260,14 @@ function App() {
             />
             <div className="w-px h-4 bg-gray-200" />
             <button
-              onClick={addRect}
+              onClick={() => { setRectMode(r => !r); setDrawingMode(false) }}
               title={t('rect.hint')}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs sm:text-sm rounded transition-colors cursor-pointer text-gray-600 hover:text-gray-800 hover:bg-gray-100"
+              aria-pressed={rectMode}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs sm:text-sm rounded transition-colors cursor-pointer ${
+                rectMode
+                  ? 'bg-blue-100 text-blue-600 font-medium'
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+              }`}
             >
               <span className="w-3 h-3 shrink-0 bg-white border border-gray-400 inline-block" />
               {t('rect.title')}
@@ -365,6 +347,8 @@ function App() {
             drawingMode={drawingMode}
             penColor={penColor}
             onDrawingModeOff={handleDrawingModeOff}
+            rectMode={rectMode}
+            onRectModeOff={handleRectModeOff}
             onCopy={setCopiedElement}
             selectedElementId={selectedElementId}
             onSelectElement={setSelectedElementId}
