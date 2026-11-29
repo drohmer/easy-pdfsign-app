@@ -4,6 +4,7 @@ import { DraggableElement } from './DraggableElement'
 import { DrawingCanvas } from './DrawingCanvas'
 import { RectDrawOverlay } from './RectDrawOverlay'
 import { draftToBox, type RectDraft } from '../utils/rectDraft'
+import { useScrollAnchor } from '../utils/useScrollAnchor'
 import type { SignatureElement } from '../App'
 import type { SignaturePlacement } from '../utils/pdfAnalysis'
 import { useLanguage } from '../i18n'
@@ -81,6 +82,12 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
   const [numPages, setNumPages] = useState(0)
   const [pageWidth, setPageWidth] = useState(612)
   const containerRef = useRef<HTMLDivElement>(null)
+  useScrollAnchor(containerRef, pageWidth, numPages)
+  // Height/width of each page, known once pdf.js has loaded it. The page
+  // boxes get their height from it: react-pdf shrinks a page while it redraws
+  // at a new width, and without a fixed height the document would collapse
+  // for a moment on every zoom step and the browser would scroll back up.
+  const [pageRatios, setPageRatios] = useState<Record<number, number>>({})
 
   // Panning (grab to scroll) — only when zoomed in and not drawing
   const isPanning = useRef(false)
@@ -138,6 +145,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
 
   const onDocumentLoadSuccess = useCallback(({ numPages: n }: { numPages: number }) => {
     setNumPages(n)
+    setPageRatios({})
   }, [])
 
   useEffect(() => {
@@ -350,7 +358,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
           <div
             data-page={i + 1}
             className="relative mb-10 shadow-lg bg-white"
-            style={{ width: pageWidth, margin: '0 auto' }}
+            style={{ width: pageWidth, height: pageRatios[i + 1] ? pageWidth * pageRatios[i + 1] : undefined, margin: '0 auto' }}
             onDrop={(e) => handlePageDrop(e, i + 1)}
             onDragOver={handleDragOver}
           >
@@ -360,6 +368,10 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
             <Page
               pageNumber={i + 1}
               width={pageWidth}
+              onLoadSuccess={(page) => {
+                const ratio = page.height / page.width // as rendered, so rotation included
+                setPageRatios(prev => prev[i + 1] === ratio ? prev : { ...prev, [i + 1]: ratio })
+              }}
               renderTextLayer={false}
               renderAnnotationLayer={false}
             />
