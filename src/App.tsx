@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useHistory } from './utils/useHistory'
 import { PDFDropZone } from './components/PDFDropZone'
 import { PDFViewer } from './components/PDFViewer'
 import { SignaturePanel } from './components/SignaturePanel'
@@ -33,7 +34,11 @@ function App() {
     () => safeGet('autosign_signature_image')
   )
   const [sigRatio, setSigRatio] = useState(0.4)
-  const [elements, setElements] = useState<SignatureElement[]>([])
+  // Every change to the added elements goes through the history, so it can be
+  // undone (Cmd/Ctrl+Z, the header arrows, or the toast after a deletion).
+  const { value: elements, set: setElements, undo, redo, reset: resetElements, canUndo, canRedo } = useHistory<SignatureElement[]>([])
+  // Shown for a few seconds after a deletion, with a button to bring it back.
+  const [deletedToast, setDeletedToast] = useState<number | null>(null)
   const [visiblePage, setVisiblePage] = useState(1)
   const visiblePageRef = useRef(visiblePage)
   visiblePageRef.current = visiblePage
@@ -104,7 +109,7 @@ function App() {
     if (visiblePageRef.current !== element.page) {
       document.querySelector(`[data-page="${element.page}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
-  }, [])
+  }, [setElements])
 
   useEffect(() => {
     if (!copiedElement) return
@@ -125,11 +130,12 @@ function App() {
     }
     window.addEventListener('keydown', handlePaste)
     return () => window.removeEventListener('keydown', handlePaste)
-  }, [copiedElement])
+  }, [copiedElement, setElements])
 
   const handlePdfDrop = useCallback((file: File) => {
     setPdfFile(file)
-    setElements([])
+    resetElements([])
+    setDeletedToast(null)
     const reader = new FileReader()
     reader.onload = (e) => {
       const result = e.target?.result as ArrayBuffer
@@ -137,7 +143,7 @@ function App() {
     }
     reader.onerror = () => alert(t('error.readFile'))
     reader.readAsArrayBuffer(file)
-  }, [t])
+  }, [t, resetElements])
 
   const handleSignatureDrop = useCallback((dataUrl: string) => {
     setSignatureImage(dataUrl)
@@ -145,8 +151,10 @@ function App() {
   }, [])
 
   const updateElement = useCallback((id: string, updates: Partial<SignatureElement>) => {
-    setElements(prev => prev.map(el => el.id === id ? { ...el, ...updates } : el))
-  }, [])
+    // Updates to one element in a quick series (a drag, a resize, the colour
+    // picker) make a single undo step; see useHistory.
+    setElements(prev => prev.map(el => el.id === id ? { ...el, ...updates } : el), `update:${id}:${Object.keys(updates).sort().join(',')}`)
+  }, [setElements])
 
   // The header swatch does double duty: it recolours the selected element when
   // there is one, and otherwise sets the colour future elements are created with.
@@ -169,10 +177,10 @@ function App() {
   // keyboard shortcuts on the selected one.
   const moveLayerOf = useCallback((id: string, move: LayerMove) => {
     setElements(prev => reorderElement(prev, id, move))
-  }, [])
+  }, [setElements])
   const moveToStack = useCallback((id: string, index: number) => {
     setElements(prev => moveToStackIndex(prev, id, index))
-  }, [])
+  }, [setElements])
 
   useEffect(() => {
     if (!selectedElementId) return
@@ -193,14 +201,42 @@ function App() {
 
   const removeElement = useCallback((id: string) => {
     setElements(prev => prev.filter(el => el.id !== id))
-  }, [])
+    setDeletedToast(Date.now())
+  }, [setElements])
+
+  const handleUndo = useCallback(() => {
+    undo()
+    setDeletedToast(null)
+  }, [undo])
+
+  useEffect(() => {
+    if (deletedToast === null) return
+    const timer = setTimeout(() => setDeletedToast(null), 6000)
+    return () => clearTimeout(timer)
+  }, [deletedToast])
+
+  // Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z or Ctrl+Y redoes. In a text field the
+  // browser's own undo of the typing is kept. e.key (not e.code) so that the
+  // shortcut follows the letter Z on AZERTY keyboards too.
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+      if (isTypingInField()) return
+      const key = e.key.toLowerCase()
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); handleUndo() }
+      else if ((key === 'z' && e.shiftKey) || (key === 'y' && e.ctrlKey)) { e.preventDefault(); redo() }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [handleUndo, redo])
 
   const handleReset = useCallback(() => {
     setPdfFile(null)
     setPdfData(null)
     setSignatureImage(null)
-    setElements([])
-  }, [])
+    resetElements([])
+    setDeletedToast(null)
+  }, [resetElements])
 
   // Language toggle pill (reused in both views)
   const langToggle = (
@@ -304,6 +340,31 @@ function App() {
             </button>
           </div>
 
+          {/* Undo / redo */}
+          <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
+            <button
+              data-undo
+              onClick={handleUndo}
+              disabled={!canUndo}
+              title={t('undo')}
+              aria-label={t('undo')}
+              className="px-2.5 py-0.5 text-lg leading-none text-gray-600 enabled:hover:bg-gray-50 enabled:cursor-pointer disabled:text-gray-300 transition-colors"
+            >
+              ↶
+            </button>
+            <div className="w-px h-4 bg-gray-200" />
+            <button
+              data-redo
+              onClick={redo}
+              disabled={!canRedo}
+              title={t('redo')}
+              aria-label={t('redo')}
+              className="px-2.5 py-0.5 text-lg leading-none text-gray-600 enabled:hover:bg-gray-50 enabled:cursor-pointer disabled:text-gray-300 transition-colors"
+            >
+              ↷
+            </button>
+          </div>
+
           {/* View options */}
           <div className="flex items-center gap-1 border border-gray-200 rounded-lg overflow-hidden">
             <button
@@ -386,6 +447,21 @@ function App() {
             selectedElementId={selectedElementId}
             onSelectElement={setSelectedElementId}
           />
+          {deletedToast !== null && (
+            <div
+              data-undo-toast
+              role="status"
+              className="fixed bottom-10 left-[60%] -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-full bg-gray-800 text-white text-sm pl-4 pr-1.5 py-1.5 shadow-lg"
+            >
+              <span>{t('undo.deleted')}</span>
+              <button
+                onClick={handleUndo}
+                className="rounded-full px-3 py-1 font-medium text-blue-300 hover:bg-white/10 cursor-pointer"
+              >
+                {t('undo')}
+              </button>
+            </div>
+          )}
         </main>
       </div>
     </div>

@@ -17,7 +17,8 @@ A simple, free and open source web app to sign PDF documents. Everything runs lo
 - **Copy/paste elements** — Cmd/Ctrl+C then Cmd/Ctrl+V, each paste offset from the last
 - **One-click export** of the signed PDF in high quality
 - **Multi-page** support with auto-scroll to the added element's page
-- **Keyboard shortcuts** — Delete, Escape, Ctrl+wheel zoom, Cmd+C/V, Cmd+[ / Cmd+]
+- **Undo / redo** — every change to the added elements (add, delete, move, resize, colour, order) can be undone with Cmd/Ctrl+Z or the header arrows, and redone with Cmd/Ctrl+Shift+Z; a deletion also shows an "Undo" toast for a few seconds
+- **Keyboard shortcuts** — Delete, Escape, Ctrl+wheel zoom, Cmd+C/V, Cmd+Z / Cmd+Shift+Z, Cmd+[ / Cmd+]
 - **Signature remembered** locally between sessions
 - **EN/FR** bilingual interface
 
