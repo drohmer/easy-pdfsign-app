@@ -7,6 +7,7 @@ import { useLanguage } from './i18n'
 import { analyzePdfForSignature, type SignaturePlacement } from './utils/pdfAnalysis'
 import { safeGet, safeSet } from './utils/storage'
 import { DEFAULT_TEXT_COLOR } from './utils/constants'
+import { isTypingInField } from './utils/keyboard'
 import { moveToStackIndex, reorderElement, type LayerMove } from './utils/layers'
 
 export interface SignatureElement {
@@ -156,9 +157,12 @@ function App() {
   )
   const colorTarget = selectedElement && selectedElement.type !== 'signature' ? selectedElement : null
 
+  // Recolouring the selected element leaves the colour of future elements
+  // alone: otherwise turning a rectangle yellow made the next text yellow too,
+  // barely visible on the page and invisible on that rectangle.
   const handleColorChange = useCallback((color: string) => {
-    setPenColor(color)
     if (colorTarget) updateElement(colorTarget.id, { color })
+    else setPenColor(color)
   }, [colorTarget, updateElement])
 
   // Layer order: see utils/layers. The layer list acts on any element, the
@@ -174,8 +178,7 @@ function App() {
     if (!selectedElementId) return
     const handleKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return
-      const tag = (document.activeElement as HTMLElement | null)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      if (isTypingInField()) return
       // e.code names the physical key, so this also works on layouts (AZERTY)
       // where [ and ] need extra modifiers to type.
       const up = e.code === 'BracketRight' || e.key === ']' || e.key === '}'

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useEffect, useState, memo } from 'react'
 import type { SignatureElement } from '../App'
 import { DEFAULT_RECT_COLOR, DEFAULT_TEXT_COLOR, TEXT_FONT_FAMILY, textScale } from '../utils/constants'
+import { isTypingInField } from '../utils/keyboard'
 
 interface Props {
   element: SignatureElement
@@ -49,7 +50,7 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
     if (!isSelected) return
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (document.activeElement?.tagName === 'INPUT') return
+        if (isTypingInField()) return
         e.preventDefault()
         onDeleteRef.current()
       }
@@ -287,7 +288,10 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
     }
     return (
       <span
-        className="leading-normal whitespace-nowrap select-none pointer-events-none"
+        // A block, not an inline span: an inline one sits in a line box that is
+        // at least as tall as the root's own (unscaled, 16px) font, so at small
+        // zoom levels the text moved down relative to the page.
+        className="block leading-normal whitespace-nowrap select-none pointer-events-none"
         style={{ fontSize: fontPx, fontFamily: TEXT_FONT_FAMILY, padding: `${2 * scale}px ${4 * scale}px`, color: element.color || DEFAULT_TEXT_COLOR }}
       >
         {element.content}
@@ -296,6 +300,13 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
   }
 
   const isImage = element.type === 'signature' || element.type === 'drawing'
+  // Toolbar and resize handle: shown while the element is selected (so they
+  // also exist on touch screens, which have no hover) or hovered. While hidden
+  // they must not catch clicks: an invisible toolbar used to sit over the
+  // element above it, and tapping that element changed this one's font size.
+  const controlsVisibility = isSelected
+    ? 'opacity-100'
+    : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'
   // Written out in full: Tailwind only sees class names that appear literally in the source.
   const hoverBorder = isRect ? 'hover:border-purple-400' : isImage ? 'hover:border-blue-400' : 'hover:border-green-400'
   const activeBorder = isRect ? 'border-purple-400' : isImage ? 'border-blue-400' : 'border-green-400'
@@ -325,12 +336,12 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
         <div
           data-resize="true"
           onMouseDown={handleResizeDown}
-          className="absolute bottom-0 right-0 w-3 h-3 bg-white border border-gray-400 cursor-se-resize opacity-0 group-hover:opacity-100 transition-opacity"
+          className={`absolute bottom-0 right-0 w-3 h-3 bg-white border border-gray-400 cursor-se-resize transition-opacity ${controlsVisibility}`}
         />
       )}
       {/* Controls toolbar (font size + color) — not for signatures */}
       {!isEditing && element.type !== 'signature' && (
-        <div className="absolute -top-6 left-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className={`absolute -top-6 left-0 flex items-center gap-0.5 transition-opacity ${controlsVisibility}`}>
           {isText && (
             <>
               <button

@@ -14,13 +14,13 @@ import {
   TEXT_FIELD_X,
 } from '../utils/constants'
 
-function FieldInput({ label, value, onChange, onAdd, placeholder, onKeyDown }: {
+// Enter adds the element, from every field (it used to work in "Texte" only).
+function FieldInput({ label, value, onChange, onAdd, placeholder }: {
   label: TranslationKey
   value: string
   onChange: (v: string) => void
   onAdd: () => void
   placeholder: TranslationKey
-  onKeyDown?: (e: React.KeyboardEvent) => void
 }) {
   const { t } = useLanguage()
   return (
@@ -31,7 +31,7 @@ function FieldInput({ label, value, onChange, onAdd, placeholder, onKeyDown }: {
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => { if (e.key === 'Enter') onAdd() }}
           className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
           placeholder={t(placeholder)}
         />
@@ -254,7 +254,7 @@ export function SignaturePanel({
       <FieldInput label="name.title" value={nameText} onChange={setNameText} onAdd={addName} placeholder="name.placeholder" />
       <FieldInput label="date.title" value={dateText} onChange={setDateText} onAdd={addDate} placeholder="date.placeholder" />
       <FieldInput label="location.title" value={locationText} onChange={setLocationText} onAdd={addLocation} placeholder="location.placeholder" />
-      <FieldInput label="text.title" value={freeText} onChange={setFreeText} onAdd={addFreeText} placeholder="text.placeholder" onKeyDown={(e) => { if (e.key === 'Enter') addFreeText() }} />
+      <FieldInput label="text.title" value={freeText} onChange={setFreeText} onAdd={addFreeText} placeholder="text.placeholder" />
 
       <section>
         <h3 className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">{t('checkbox.title')}</h3>
