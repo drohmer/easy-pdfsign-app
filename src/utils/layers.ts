@@ -56,3 +56,30 @@ export function canMove<T extends { id: string; page: number }>(
 ): boolean {
   return reorderElement(elements, id, move) !== elements
 }
+
+// Moves an element to position `index` in the stack of its page, counted from
+// the bottom (0 = underneath everything else on that page). Used by drag and
+// drop in the layer list. Elements of other pages keep their places.
+export function moveToStackIndex<T extends { id: string; page: number }>(
+  elements: T[],
+  id: string,
+  index: number,
+): T[] {
+  const el = elements.find(e => e.id === id)
+  if (!el) return elements
+  const rest = elements.filter(e => e.id !== id)
+  const stack = rest.filter(e => e.page === el.page)
+  const k = Math.max(0, Math.min(stack.length, index))
+  // Already at that height: leave the array alone.
+  if (elements.filter(e => e.page === el.page).indexOf(el) === k) return elements
+  let at: number
+  if (k < stack.length) {
+    at = rest.indexOf(stack[k]) // just below the element now at that height
+  } else {
+    // On top of its page: right after the current top one, or at the end.
+    at = stack.length ? rest.indexOf(stack[stack.length - 1]) + 1 : rest.length
+  }
+  const next = rest.slice()
+  next.splice(at, 0, el)
+  return next
+}

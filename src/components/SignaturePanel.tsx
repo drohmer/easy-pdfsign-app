@@ -2,6 +2,8 @@ import { useState, useCallback, useRef } from 'react'
 import type { SignatureElement } from '../App'
 import type { SignaturePlacement } from '../utils/pdfAnalysis'
 import { useLanguage } from '../i18n'
+import { LayerList } from './LayerList'
+import type { LayerMove } from '../utils/layers'
 import type { TranslationKey } from '../i18n/translations'
 import { safeGet, safeSet } from '../utils/storage'
 import { getVisibleY } from '../utils/viewport'
@@ -53,6 +55,8 @@ interface Props {
   onRemoveElement: (id: string) => void
   selectedElementId: string | null
   onSelectElement: (id: string) => void
+  onMoveLayer: (id: string, move: LayerMove) => void
+  onMoveToStackIndex: (id: string, index: number) => void
   visiblePage: number
   suggestedPlacements: SignaturePlacement[]
   penColor: string
@@ -67,6 +71,8 @@ export function SignaturePanel({
   onRemoveElement,
   selectedElementId,
   onSelectElement,
+  onMoveLayer,
+  onMoveToStackIndex,
   visiblePage,
   suggestedPlacements,
   penColor,
@@ -271,35 +277,15 @@ export function SignaturePanel({
       {elements.length > 0 && (
         <section>
           <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">{t('elements.title')}</h3>
-          {/* The list is the paint order: first item underneath, last on top. */}
           <p className="text-[11px] text-gray-400 mb-2">{t('elements.order')}</p>
-          <div className="space-y-1">
-            {elements.map(el => (
-              <div
-                key={el.id}
-                // Selecting from here reaches elements hidden under others.
-                data-keep-selection
-                onClick={() => {
-                  onSelectElement(el.id)
-                  document.querySelector(`[data-element-id="${el.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                }}
-                className={`flex items-center justify-between text-xs rounded px-2 py-1 cursor-pointer ${
-                  el.id === selectedElementId
-                    ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-300'
-                    : 'text-gray-500 bg-gray-50 hover:bg-gray-100'
-                }`}
-              >
-                <span className="truncate mr-2">
-                  {el.type === 'signature' ? t('signature.label')
-                    : el.type === 'drawing' ? t('drawing.label')
-                    : el.type === 'rect' ? t('rect.label')
-                    : el.content + ' p.'}
-                  {el.page}
-                </span>
-                <button onClick={(e) => { e.stopPropagation(); onRemoveElement(el.id) }} className="text-red-400 hover:text-red-600 cursor-pointer shrink-0">{t('remove')}</button>
-              </div>
-            ))}
-          </div>
+          <LayerList
+            elements={elements}
+            selectedElementId={selectedElementId}
+            onSelectElement={onSelectElement}
+            onRemoveElement={onRemoveElement}
+            onMoveLayer={onMoveLayer}
+            onMoveToStackIndex={onMoveToStackIndex}
+          />
         </section>
       )}
     </div>

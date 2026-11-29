@@ -7,7 +7,7 @@ import { useLanguage } from './i18n'
 import { analyzePdfForSignature, type SignaturePlacement } from './utils/pdfAnalysis'
 import { safeGet, safeSet } from './utils/storage'
 import { DEFAULT_TEXT_COLOR } from './utils/constants'
-import { canMove, reorderElement, type LayerMove } from './utils/layers'
+import { moveToStackIndex, reorderElement, type LayerMove } from './utils/layers'
 
 export interface SignatureElement {
   id: string
@@ -162,11 +162,14 @@ function App() {
     if (colorTarget) updateElement(colorTarget.id, { color })
   }, [colorTarget, updateElement])
 
-  // Layer order: see utils/layers. The buttons and shortcuts act on the selection.
-  const moveLayer = useCallback((move: LayerMove) => {
-    if (!selectedElementId) return
-    setElements(prev => reorderElement(prev, selectedElementId, move))
-  }, [selectedElementId])
+  // Layer order: see utils/layers. The layer list acts on any element, the
+  // keyboard shortcuts on the selected one.
+  const moveLayerOf = useCallback((id: string, move: LayerMove) => {
+    setElements(prev => reorderElement(prev, id, move))
+  }, [])
+  const moveToStack = useCallback((id: string, index: number) => {
+    setElements(prev => moveToStackIndex(prev, id, index))
+  }, [])
 
   useEffect(() => {
     if (!selectedElementId) return
@@ -180,18 +183,11 @@ function App() {
       const down = e.code === 'BracketLeft' || e.key === '[' || e.key === '{'
       if (!up && !down) return
       e.preventDefault() // Cmd+[ / Cmd+] would otherwise navigate back/forward
-      moveLayer(up ? (e.shiftKey ? 'front' : 'forward') : (e.shiftKey ? 'back' : 'backward'))
+      moveLayerOf(selectedElementId, up ? (e.shiftKey ? 'front' : 'forward') : (e.shiftKey ? 'back' : 'backward'))
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [selectedElementId, moveLayer])
-
-  const layerButtons: { move: LayerMove; glyph: string }[] = [
-    { move: 'back', glyph: '⇊' },
-    { move: 'backward', glyph: '↓' },
-    { move: 'forward', glyph: '↑' },
-    { move: 'front', glyph: '⇈' },
-  ]
+  }, [selectedElementId, moveLayerOf])
 
   const removeElement = useCallback((id: string) => {
     setElements(prev => prev.filter(el => el.id !== id))
@@ -304,27 +300,6 @@ function App() {
               <span className="w-3 h-3 shrink-0 bg-white border border-gray-400 inline-block" />
               {t('rect.title')}
             </button>
-            <div className="w-px h-4 bg-gray-200" />
-            {/* Layer order of the selected element */}
-            <div className="flex items-center" data-keep-selection title={selectedElement ? undefined : t('layer.none')}>
-              {layerButtons.map(({ move, glyph }) => {
-                const enabled = !!selectedElement && canMove(elements, selectedElement.id, move)
-                return (
-                  <button
-                    key={move}
-                    data-keep-selection
-                    data-layer={move}
-                    onClick={() => moveLayer(move)}
-                    disabled={!enabled}
-                    title={t(`layer.${move}`)}
-                    aria-label={t(`layer.${move}`)}
-                    className="w-6 h-6 flex items-center justify-center text-sm rounded transition-colors text-gray-600 enabled:hover:bg-gray-100 enabled:cursor-pointer disabled:text-gray-300"
-                  >
-                    {glyph}
-                  </button>
-                )
-              })}
-            </div>
           </div>
 
           {/* View options */}
@@ -374,6 +349,8 @@ function App() {
               onRemoveElement={removeElement}
               selectedElementId={selectedElementId}
               onSelectElement={setSelectedElementId}
+              onMoveLayer={moveLayerOf}
+              onMoveToStackIndex={moveToStack}
               visiblePage={visiblePage}
               suggestedPlacements={suggestedPlacements}
               penColor={penColor}

@@ -152,8 +152,21 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
       }
     }
     updateWidth()
-    window.addEventListener('resize', updateWidth)
-    return () => window.removeEventListener('resize', updateWidth)
+    // Follow the container rather than the window: opening or closing the
+    // sidebar changes the room for the pages without any window resize
+    // (on phones the pages used to stay tiny after closing it).
+    const container = containerRef.current
+    if (!container) return
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(updateWidth)
+    })
+    observer.observe(container)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [onPageWidthChange, zoom])
 
   // Track which page is most visible in the viewport
