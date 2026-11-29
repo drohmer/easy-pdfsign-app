@@ -32,7 +32,8 @@ function FieldInput({ label, value, onChange, onAdd, placeholder }: {
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') onAdd() }}
-          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+          // 16px on phones: readable, and iOS does not zoom in on focus.
+          className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
           placeholder={t(placeholder)}
         />
         <button

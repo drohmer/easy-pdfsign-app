@@ -82,6 +82,9 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
 
   const handleDoubleClick = useCallback((e: React.MouseEvent) => {
     if (element.type === 'signature' || element.type === 'drawing' || isCheckbox || isRect) return
+    // Tapping A+ twice quickly is not a request to edit the text.
+    const target = e.target as HTMLElement
+    if (target.dataset.resize || target.closest('[data-element-toolbar]')) return
     e.preventDefault()
     e.stopPropagation()
     setEditText(element.content)
@@ -105,14 +108,20 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+  // Pointer events rather than mouse events, so that a finger (or a pen)
+  // moves and resizes elements just like the mouse does.
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
     onSelectRef.current()
     if (isEditing) return
-    if ((e.target as HTMLElement).dataset.resize) return
-    if ((e.target as HTMLElement).dataset.fontsize) return
+    const target = e.target as HTMLElement
+    // The element's own controls handle their own clicks.
+    if (target.dataset.resize || target.closest('[data-element-toolbar]')) return
+    // Also suppresses text selection and the compatibility mouse events.
     e.preventDefault()
     const el = elementRef.current
     if (!el) return
+    const pointerId = e.pointerId
 
     dragStart.current = {
       x: e.clientX,
@@ -124,7 +133,8 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
     const cw = containerWidth
     const w = el.offsetWidth
 
-    const handleMove = (ev: MouseEvent) => {
+    const handleMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
       const dx = ev.clientX - dragStart.current.x
       const dy = ev.clientY - dragStart.current.y
       const newX = Math.max(0, Math.min(cw - w, dragStart.current.elX + dx))
@@ -133,9 +143,11 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
       el.style.top = `${newY}px`
     }
 
-    const handleUp = () => {
-      window.removeEventListener('mousemove', handleMove)
-      window.removeEventListener('mouseup', handleUp)
+    const handleUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
 
       const elRect = el.getBoundingClientRect()
       const centerY = elRect.top + elRect.height / 2
@@ -176,15 +188,19 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
       }
     }
 
-    window.addEventListener('mousemove', handleMove)
-    window.addEventListener('mouseup', handleUp)
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
   }, [containerWidth, isEditing])
 
-  const handleResizeDown = useCallback((e: React.MouseEvent) => {
+  const handleResizeDown = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
+    onSelectRef.current()
     const el = elementRef.current
     if (!el) return
+    const pointerId = e.pointerId
 
     resizeStart.current = {
       x: e.clientX,
@@ -199,26 +215,30 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
     const minW = isRect ? 8 : 40
     const minH = isRect ? 8 : 20
 
-    const sizeFor = (ev: MouseEvent) => ({
+    const sizeFor = (ev: PointerEvent) => ({
       w: Math.max(minW, resizeStart.current.w + ev.clientX - resizeStart.current.x),
       h: Math.max(minH, resizeStart.current.h + ev.clientY - resizeStart.current.y),
     })
 
-    const handleMove = (ev: MouseEvent) => {
+    const handleMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
       const { w, h } = sizeFor(ev)
       el.style.width = `${w}px`
       el.style.height = `${h}px`
     }
 
-    const handleUp = (ev: MouseEvent) => {
-      window.removeEventListener('mousemove', handleMove)
-      window.removeEventListener('mouseup', handleUp)
+    const handleUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
       const { w, h } = sizeFor(ev)
       onUpdateRef.current({ width: w / cw, height: h / cw })
     }
 
-    window.addEventListener('mousemove', handleMove)
-    window.addEventListener('mouseup', handleUp)
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
   }, [containerWidth, isRect])
 
   // Sync DOM with React state when not dragging
@@ -320,7 +340,7 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
       ref={elementRef}
       data-draggable
       data-element-id={element.id}
-      onMouseDown={handleMouseDown}
+      onPointerDown={handlePointerDown}
       onDoubleClick={handleDoubleClick}
       className={`absolute border-2 ${borderClass} ${hoverBorder} ${isEditing ? 'cursor-text' : 'cursor-move'} group hover:shadow-md transition-[border-color,box-shadow] ${isRect ? '' : 'rounded'}`}
       style={{
@@ -328,6 +348,8 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
         top: pixelY,
         ...(isText ? {} : { width: pixelW, height: pixelH }),
         ...(isRect ? { backgroundColor: element.color || DEFAULT_RECT_COLOR } : {}),
+        // A finger on an element drags it instead of scrolling the page.
+        touchAction: 'none',
       }}
     >
       {renderContent()}
@@ -335,27 +357,29 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
       {!isText && (
         <div
           data-resize="true"
-          onMouseDown={handleResizeDown}
-          className={`absolute bottom-0 right-0 w-3 h-3 bg-white border border-gray-400 cursor-se-resize transition-opacity ${controlsVisibility}`}
+          onPointerDown={handleResizeDown}
+          // Bigger on touch screens, and set off the corner so that it does
+          // not cover a small element.
+          className={`absolute bottom-0 right-0 w-3 h-3 pointer-coarse:w-7 pointer-coarse:h-7 pointer-coarse:-bottom-3.5 pointer-coarse:-right-3.5 pointer-coarse:rounded-full bg-white border border-gray-400 cursor-se-resize transition-opacity ${controlsVisibility}`}
         />
       )}
       {/* Controls toolbar (font size + color) — not for signatures */}
       {!isEditing && element.type !== 'signature' && (
-        <div className={`absolute -top-6 left-0 flex items-center gap-0.5 transition-opacity ${controlsVisibility}`}>
+        <div data-element-toolbar className={`absolute -top-7 pointer-coarse:-top-10 left-0 flex items-center gap-0.5 rounded bg-white/90 p-0.5 shadow-sm transition-opacity ${controlsVisibility}`}>
           {isText && (
             <>
               <button
                 data-fontsize="true"
-                onMouseDown={(e) => { e.stopPropagation(); changeFontSize(-2) }}
-                className="w-5 h-5 flex items-center justify-center bg-white border border-gray-300 rounded text-[10px] font-bold text-gray-600 hover:bg-gray-100 cursor-pointer leading-none"
+                onClick={(e) => { e.stopPropagation(); changeFontSize(-2) }}
+                className="w-5 h-5 pointer-coarse:w-8 pointer-coarse:h-8 flex items-center justify-center bg-white border border-gray-300 rounded text-[10px] font-bold text-gray-600 hover:bg-gray-100 cursor-pointer leading-none"
               >
                 A-
               </button>
               <span className="text-[10px] text-gray-500 min-w-[20px] text-center">{fontSize}</span>
               <button
                 data-fontsize="true"
-                onMouseDown={(e) => { e.stopPropagation(); changeFontSize(2) }}
-                className="w-5 h-5 flex items-center justify-center bg-white border border-gray-300 rounded text-[10px] font-bold text-gray-600 hover:bg-gray-100 cursor-pointer leading-none"
+                onClick={(e) => { e.stopPropagation(); changeFontSize(2) }}
+                className="w-5 h-5 pointer-coarse:w-8 pointer-coarse:h-8 flex items-center justify-center bg-white border border-gray-300 rounded text-[10px] font-bold text-gray-600 hover:bg-gray-100 cursor-pointer leading-none"
               >
                 A+
               </button>
@@ -366,7 +390,7 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
             value={element.color || DEFAULT_TEXT_COLOR}
             onChange={(e) => onUpdateRef.current({ color: e.target.value })}
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-5 h-5 rounded cursor-pointer border border-gray-300 p-0"
+            className="w-5 h-5 pointer-coarse:w-8 pointer-coarse:h-8 rounded cursor-pointer border border-gray-300 p-0"
           />
         </div>
       )}

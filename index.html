@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // iOS Safari zooms in whenever a field with text under 16px gets focus
+      // (editing a placed text, whose size follows the page) and stays zoomed.
+      // maximum-scale=1 stops that; iOS still lets the user pinch-zoom. iOS
+      // only, since elsewhere it would block pinch-zoom.
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name=viewport]').setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1')
+      }
+    </script>
     <title>Signer un PDF en ligne — Easy-pdfSign (application gratuite)</title>
     <meta name="description" content="L'application pour signer un PDF directement dans votre navigateur : glissez votre document, déposez votre signature, exportez. Aucun compte, aucun envoi serveur." />
     <meta name="robots" content="index, follow" />
