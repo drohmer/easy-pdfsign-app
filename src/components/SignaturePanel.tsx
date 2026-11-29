@@ -6,7 +6,8 @@ import { LayerList } from './LayerList'
 import type { LayerMove } from '../utils/layers'
 import type { TranslationKey } from '../i18n/translations'
 import { safeGet, safeSet } from '../utils/storage'
-import { getVisibleY } from '../utils/viewport'
+import { getPageArea, getVisibleArea, measuredBoxes } from '../utils/viewport'
+import { findFreeSpot, fitX, type Box } from '../utils/placement'
 import {
   DEFAULT_SIG_WIDTH_NO_DETECTION,
   FALLBACK_SIG_X,
@@ -15,6 +16,13 @@ import {
 } from '../utils/constants'
 
 // Enter adds the element, from every field (it used to work in "Texte" only).
+// Height a new text takes on screen at the default size (the stored height is
+// nominal), as a fraction of the page width: used to stack additions.
+const NEW_TEXT_HEIGHT = 0.035
+
+// The analysis trace is for development only: add ?debug to the URL.
+const SHOW_ANALYSIS_DEBUG = new URLSearchParams(window.location.search).has('debug')
+
 function FieldInput({ label, value, onChange, onAdd, placeholder }: {
   label: TranslationKey
   value: string
@@ -117,39 +125,67 @@ export function SignaturePanel({
     if (file) handleImageFile(file)
   }, [handleImageFile])
 
+  // Moves a wanted box off the elements already on its page (see
+  // utils/placement), within the part of the page on screen.
+  const freeSpot = useCallback((wanted: Box, area = getVisibleArea(wanted.page)) => {
+    const others = measuredBoxes(elements.filter(el => el.page === wanted.page))
+    return findFreeSpot(wanted, others, area)
+  }, [elements])
+
   const placeSignature = useCallback(() => {
     if (!signatureImage) return
-    const placement = hasDetection
-      ? suggestedPlacement!
-      : { x: FALLBACK_SIG_X, y: FALLBACK_SIG_Y, page: visiblePage || 1 }
+    const page = hasDetection ? suggestedPlacement!.page : (visiblePage || 1)
     const sw = hasDetection ? suggestedPlacement!.width : DEFAULT_SIG_WIDTH_NO_DETECTION
+    const wanted = {
+      page,
+      x: hasDetection ? suggestedPlacement!.x : FALLBACK_SIG_X,
+      y: hasDetection ? suggestedPlacement!.y : FALLBACK_SIG_Y,
+      width: sw,
+      height: sw * sigRatio,
+    }
+    // The detected spot (or the usual bottom-right one) is kept even when off
+    // screen, since the viewer scrolls to it; a second signature goes next to
+    // the first instead of exactly on top of it, anywhere on that page.
+    const spot = freeSpot(wanted, getPageArea(page))
     onAddElement({
       id: crypto.randomUUID(),
       type: 'signature',
-      x: placement.x,
-      y: placement.y,
+      x: spot.x,
+      y: spot.y,
       width: sw,
       height: sw * sigRatio,
       content: signatureImage,
-      page: placement.page,
+      page,
     })
-  }, [signatureImage, hasDetection, visiblePage, onAddElement, suggestedPlacement, sigRatio])
+  }, [signatureImage, hasDetection, visiblePage, onAddElement, suggestedPlacement, sigRatio, freeSpot])
 
   // Build a text-like element (date / name / location / text / check / cross).
-  // Position defaults to the visible area of the current page; color follows the pen.
+  // It goes in the middle of what is on screen, at the usual left margin when
+  // that is visible, and below the previous additions rather than on them.
+  // Color follows the pen.
   const createTextElement = useCallback(
-    (type: SignatureElement['type'], content: string, width: number): SignatureElement => ({
-      id: crypto.randomUUID(),
-      type,
-      x: TEXT_FIELD_X,
-      y: getVisibleY(visiblePage),
-      width,
-      height: 0.025,
-      content,
-      page: visiblePage,
-      color: penColor,
-    }),
-    [visiblePage, penColor],
+    (type: SignatureElement['type'], content: string, width: number): SignatureElement => {
+      const area = getVisibleArea(visiblePage)
+      const spot = freeSpot({
+        page: visiblePage,
+        x: fitX(TEXT_FIELD_X, width, area),
+        y: (area.top + area.bottom) / 2,
+        width,
+        height: NEW_TEXT_HEIGHT,
+      }, area)
+      return {
+        id: crypto.randomUUID(),
+        type,
+        x: spot.x,
+        y: spot.y,
+        width,
+        height: 0.025,
+        content,
+        page: visiblePage,
+        color: penColor,
+      }
+    },
+    [visiblePage, penColor, freeSpot],
   )
 
   const addDate = useCallback(() => {
@@ -225,29 +261,21 @@ export function SignaturePanel({
             {signatures.length > 0 ? t('signature.placeAnother') : hasDetection ? t('signature.place') : t('signature.placeOnPage')}
           </button>
         )}
-        {suggestedPlacement && (
-          <details className="mt-2 rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs">
-            <summary className="flex items-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-              <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                suggestedPlacement.confidence === 'high' ? 'bg-green-500' :
-                suggestedPlacement.confidence === 'medium' ? 'bg-yellow-500' :
-                suggestedPlacement.confidence === 'low' ? 'bg-orange-500' : 'bg-gray-400'
-              }`} />
-              <span className="text-gray-500 flex-1">{t(`analysis.${suggestedPlacement.confidence}` as 'analysis.high')}</span>
-              <span className="text-gray-400 text-[10px]">&#9660;</span>
-            </summary>
-            <p className="text-[10px] text-gray-500 mt-1">
-              {suggestedPlacement.keyword
-                ? t('analysis.reason')
-                    .replace('{keyword}', suggestedPlacement.keyword)
-                    .replace('{text}', suggestedPlacement.matchedText ?? '')
-                    .replace('{page}', String(suggestedPlacement.page))
-                : t('analysis.noMatch')}
-            </p>
-            <pre className="mt-1 text-[10px] text-gray-400 leading-tight whitespace-pre-wrap max-h-32 overflow-y-auto">
-              {suggestedPlacement.debug.join('\n')}
-            </pre>
-          </details>
+        {signatureImage && signatures.length === 0 && suggestedPlacement && (
+          // Says, in plain words, where the button will put the signature
+          // (nothing while the analysis runs: it always ends with a result).
+          <p data-placement-info className="mt-1.5 text-[11px] text-gray-500 text-center">
+            {suggestedPlacement.confidence !== 'none'
+              ? t(suggestedPlacement.confidence === 'low' ? 'analysis.maybe' : 'analysis.found')
+                  .replace('{page}', String(suggestedPlacement.page))
+                  .replace('{text}', (suggestedPlacement.matchedText ?? suggestedPlacement.keyword ?? '').trim())
+              : t('analysis.fallback')}
+          </p>
+        )}
+        {suggestedPlacement && SHOW_ANALYSIS_DEBUG && (
+          <pre className="mt-1 text-[10px] text-gray-400 leading-tight whitespace-pre-wrap max-h-32 overflow-y-auto">
+            {suggestedPlacement.debug.join('\n')}
+          </pre>
         )}
         <p className="mt-2 text-[11px] text-gray-400 text-center">{t('signature.dragHint')}</p>
       </section>

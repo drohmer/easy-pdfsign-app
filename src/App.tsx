@@ -40,8 +40,6 @@ function App() {
   // Shown for a few seconds after a deletion, with a button to bring it back.
   const [deletedToast, setDeletedToast] = useState<number | null>(null)
   const [visiblePage, setVisiblePage] = useState(1)
-  const visiblePageRef = useRef(visiblePage)
-  visiblePageRef.current = visiblePage
   const [showOutlines, setShowOutlines] = useState(false)
   const [suggestedPlacements, setSuggestedPlacements] = useState<SignaturePlacement[]>([])
   const [zoom, setZoom] = useState(1)
@@ -106,10 +104,26 @@ function App() {
 
   const addElement = useCallback((element: SignatureElement) => {
     setElements(prev => [...prev, element])
-    if (visiblePageRef.current !== element.page) {
-      document.querySelector(`[data-page="${element.page}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
+    // Once rendered, bring the new element into view if it is not entirely
+    // on screen (another page, or out of a zoomed-in view).
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const node = document.querySelector(`[data-element-id="${element.id}"]`)
+      const main = document.querySelector('main')
+      if (!node || !main) return
+      const r = node.getBoundingClientRect()
+      const m = main.getBoundingClientRect()
+      if (r.top < m.top || r.bottom > m.bottom || r.left < m.left || r.right > m.right) {
+        node.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+      }
+    }))
   }, [setElements])
+
+  // Additions from the side panel are selected, so the new element is easy to
+  // spot (outlined, with its toolbar) and can be moved or deleted at once.
+  const addAndSelect = useCallback((element: SignatureElement) => {
+    addElement(element)
+    setSelectedElementId(element.id)
+  }, [addElement])
 
   useEffect(() => {
     if (!copiedElement) return
@@ -407,7 +421,7 @@ function App() {
               signatureImage={signatureImage}
               sigRatio={sigRatio}
               onSignatureDrop={handleSignatureDrop}
-              onAddElement={addElement}
+              onAddElement={addAndSelect}
               elements={elements}
               onRemoveElement={removeElement}
               selectedElementId={selectedElementId}
