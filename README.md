@@ -13,10 +13,11 @@ A simple, free and open source web app to sign PDF documents. Everything runs lo
 - **Add text fields** — date, name, location, free text, checkboxes
 - **Font size & color** adjustable per element
 - **Move, resize, edit** any element freely
+- **Layer order** — bring an element to front or send it back (toolbar arrows, Cmd/Ctrl+] and Cmd/Ctrl+[, with Shift for all the way); the "Added elements" list shows the order, bottom to top, and selects on click
 - **Copy/paste elements** — Cmd/Ctrl+C then Cmd/Ctrl+V, each paste offset from the last
 - **One-click export** of the signed PDF in high quality
 - **Multi-page** support with auto-scroll to the added element's page
-- **Keyboard shortcuts** — Delete, Escape, Ctrl+wheel zoom, Cmd+C/V
+- **Keyboard shortcuts** — Delete, Escape, Ctrl+wheel zoom, Cmd+C/V, Cmd+[ / Cmd+]
 - **Signature remembered** locally between sessions
 - **EN/FR** bilingual interface
 

@@ -51,6 +51,8 @@ interface Props {
   onAddElement: (element: SignatureElement) => void
   elements: SignatureElement[]
   onRemoveElement: (id: string) => void
+  selectedElementId: string | null
+  onSelectElement: (id: string) => void
   visiblePage: number
   suggestedPlacements: SignaturePlacement[]
   penColor: string
@@ -63,6 +65,8 @@ export function SignaturePanel({
   onAddElement,
   elements,
   onRemoveElement,
+  selectedElementId,
+  onSelectElement,
   visiblePage,
   suggestedPlacements,
   penColor,
@@ -266,10 +270,25 @@ export function SignaturePanel({
 
       {elements.length > 0 && (
         <section>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">{t('elements.title')}</h3>
+          <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">{t('elements.title')}</h3>
+          {/* The list is the paint order: first item underneath, last on top. */}
+          <p className="text-[11px] text-gray-400 mb-2">{t('elements.order')}</p>
           <div className="space-y-1">
             {elements.map(el => (
-              <div key={el.id} className="flex items-center justify-between text-xs text-gray-500 bg-gray-50 rounded px-2 py-1">
+              <div
+                key={el.id}
+                // Selecting from here reaches elements hidden under others.
+                data-keep-selection
+                onClick={() => {
+                  onSelectElement(el.id)
+                  document.querySelector(`[data-element-id="${el.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }}
+                className={`flex items-center justify-between text-xs rounded px-2 py-1 cursor-pointer ${
+                  el.id === selectedElementId
+                    ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-300'
+                    : 'text-gray-500 bg-gray-50 hover:bg-gray-100'
+                }`}
+              >
                 <span className="truncate mr-2">
                   {el.type === 'signature' ? t('signature.label')
                     : el.type === 'drawing' ? t('drawing.label')
@@ -277,7 +296,7 @@ export function SignaturePanel({
                     : el.content + ' p.'}
                   {el.page}
                 </span>
-                <button onClick={() => onRemoveElement(el.id)} className="text-red-400 hover:text-red-600 cursor-pointer shrink-0">{t('remove')}</button>
+                <button onClick={(e) => { e.stopPropagation(); onRemoveElement(el.id) }} className="text-red-400 hover:text-red-600 cursor-pointer shrink-0">{t('remove')}</button>
               </div>
             ))}
           </div>

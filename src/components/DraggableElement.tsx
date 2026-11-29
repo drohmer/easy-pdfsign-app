@@ -305,6 +305,7 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
     <div
       ref={elementRef}
       data-draggable
+      data-element-id={element.id}
       onMouseDown={handleMouseDown}
       onDoubleClick={handleDoubleClick}
       className={`absolute border-2 ${borderClass} ${hoverBorder} ${isEditing ? 'cursor-text' : 'cursor-move'} group hover:shadow-md transition-[border-color,box-shadow] ${isRect ? '' : 'rounded'}`}
