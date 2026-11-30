@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SignatureElement } from '../App'
 import { useLanguage } from '../i18n'
 import { canMove, type LayerMove } from '../utils/layers'
@@ -31,6 +31,19 @@ export function LayerList({ elements, selectedElementId, onSelectElement, onRemo
   const { t } = useLanguage()
   const listRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+
+  // "Peek": while a row is hovered (or for a moment after it is tapped, touch
+  // having no hover), its element is shown above the others and outlined, see
+  // [data-peek] in index.css. Only the DOM node's attribute changes.
+  const peekTimer = useRef<number | undefined>(undefined)
+  const peek = useCallback((id: string | null, ms?: number) => {
+    window.clearTimeout(peekTimer.current)
+    document.querySelectorAll('[data-peek]').forEach(n => n.removeAttribute('data-peek'))
+    if (!id) return
+    document.querySelector(`[data-element-id="${id}"]`)?.setAttribute('data-peek', '')
+    if (ms) peekTimer.current = window.setTimeout(() => peek(null), ms)
+  }, [])
+  useEffect(() => () => peek(null), [peek])
 
   const pages = [...new Set(elements.map(el => el.page))].sort((a, b) => a - b)
   // Array order is bottom to top; the list shows the top first.
@@ -124,10 +137,15 @@ export function LayerList({ elements, selectedElementId, onSelectElement, onRemo
                       data-layer-page={page}
                       data-id={el.id}
                       data-keep-selection
-                      onClick={() => {
+                      onClick={(e) => {
                         onSelectElement(el.id)
                         document.querySelector(`[data-element-id="${el.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                        // With a mouse the hover already shows it, until the pointer leaves.
+                        const mouse = (e.nativeEvent as PointerEvent).pointerType === 'mouse'
+                        peek(el.id, mouse ? undefined : 1500)
                       }}
+                      onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !drag) peek(el.id) }}
+                      onPointerLeave={(e) => { if (e.pointerType === 'mouse') peek(null) }}
                       className={`flex items-center gap-1 text-xs rounded pl-0.5 pr-1 py-0.5 cursor-pointer select-none ${
                         selected ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-300' : 'text-gray-600 bg-gray-50 hover:bg-gray-100'
                       } ${isDragged ? 'opacity-50' : ''}`}

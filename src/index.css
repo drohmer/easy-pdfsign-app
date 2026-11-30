@@ -31,3 +31,14 @@ body {
   animation: highlight-pulse 0.75s ease-in-out 2;
   border-color: rgba(59, 130, 246, 0.5) !important;
 }
+
+/* An element pointed at in the layer list: brought above the others for a
+   moment and outlined, so that one hidden under a rectangle can be found.
+   Set from LayerList on the element's DOM node; the stacking order itself
+   (the elements array) is not touched. */
+[data-peek] {
+  z-index: 50;
+  outline: 2px dashed rgb(59, 130, 246);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25);
+}
