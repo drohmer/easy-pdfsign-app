@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { SignatureElement } from '../App'
 import { useLanguage } from '../i18n'
 import { canMove, type LayerMove } from '../utils/layers'
+import { showNumber } from '../utils/numbering'
 import { DEFAULT_RECT_COLOR, DEFAULT_TEXT_COLOR } from '../utils/constants'
 
 interface Props {
@@ -35,13 +36,15 @@ export function LayerList({ elements, selectedElementId, onSelectElement, onRemo
   // Array order is bottom to top; the list shows the top first.
   const stackOf = (page: number) => elements.filter(el => el.page === page).reverse()
 
-  const label = (el: SignatureElement) =>
-    el.type === 'signature' ? t('layer.signature')
+  const label = (el: SignatureElement) => {
+    const name = el.type === 'signature' ? t('layer.signature')
       : el.type === 'drawing' ? t('layer.drawing')
       : el.type === 'rect' ? t(el.highlight ? 'layer.highlight' : 'layer.rect')
       : el.type === 'check' ? '✓'
       : el.type === 'cross' ? '✗'
       : el.content
+    return showNumber(elements, el) ? `${name} ${el.n}` : name
+  }
 
   // Slot under the pointer, among the rows of the dragged element's page
   // other than the dragged one: the number of those rows above the pointer.

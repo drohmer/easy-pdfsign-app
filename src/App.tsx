@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useHistory } from './utils/useHistory'
+import { withNumber } from './utils/numbering'
 import { PDFDropZone } from './components/PDFDropZone'
 import { PDFViewer } from './components/PDFViewer'
 import { SignaturePanel } from './components/SignaturePanel'
@@ -24,6 +25,8 @@ export interface SignatureElement {
   color?: string
   // Rectangles only: drawn as a highlighter (multiply blend) instead of an opaque mask.
   highlight?: boolean
+  // Number shown in the layer list for elements without text (see utils/numbering).
+  n?: number
 }
 
 const SITE_URL = import.meta.env.VITE_SITE_URL as string | undefined
@@ -105,7 +108,7 @@ function App() {
   }, [])
 
   const addElement = useCallback((element: SignatureElement) => {
-    setElements(prev => [...prev, element])
+    setElements(prev => [...prev, withNumber(prev, element)])
     // Once rendered, bring the new element into view if it is not entirely
     // on screen (another page, or out of a zoomed-in view).
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -142,7 +145,7 @@ function App() {
       const pasted = { ...lastPasted, id, x: newX, y: newY }
       lastPastedIdRef.current = id
       pasteSourceRef.current = pasted
-      setElements(prev => [...prev, pasted])
+      setElements(prev => [...prev, withNumber(prev, pasted)])
     }
     window.addEventListener('keydown', handlePaste)
     return () => window.removeEventListener('keydown', handlePaste)
