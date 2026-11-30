@@ -134,6 +134,8 @@ function App() {
   const addAndSelect = useCallback((element: SignatureElement) => {
     addElement(element)
     setSelectedElementId(element.id)
+    // On phones the panel covers the page: close it to show what was added.
+    if (window.matchMedia('(max-width: 639px)').matches) setSidebarOpen(false)
   }, [addElement])
 
   useEffect(() => {
@@ -458,11 +460,24 @@ function App() {
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar — collapsible on phones only (the toggle is hidden from sm up,
-            so it must not stay closed there) */}
-        <aside className={`${sidebarOpen ? 'w-64' : 'w-0'} sm:w-72 bg-white border-r border-gray-200 overflow-y-auto overflow-x-hidden shrink-0 transition-all duration-200`}>
-          <div className="p-4 min-w-64 sm:min-w-72">
+      <div className="relative flex flex-1 overflow-hidden">
+        {/* Side panel. From sm up, a column beside the pages, always shown (the
+            toggle is hidden there). On phones, a drawer over the pages: as a
+            column it took 256 of 375px and left the page tiny. */}
+        {sidebarOpen && (
+          <div
+            data-drawer-backdrop
+            onClick={() => setSidebarOpen(false)}
+            className="sm:hidden absolute inset-0 z-30 bg-black/30"
+          />
+        )}
+        <aside
+          data-drawer={sidebarOpen ? 'open' : 'closed'}
+          className={`absolute inset-y-0 left-0 z-40 w-72 max-w-[85vw] shadow-xl transition-transform duration-200 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          } sm:static sm:z-auto sm:max-w-none sm:shadow-none sm:translate-x-0 sm:transition-none bg-white border-r border-gray-200 overflow-y-auto overflow-x-hidden shrink-0`}
+        >
+          <div className="p-4">
             <SignaturePanel
               signatureImage={signatureImage}
               sigRatio={sigRatio}
