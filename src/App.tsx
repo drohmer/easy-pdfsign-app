@@ -7,7 +7,7 @@ import { ExportButton } from './components/ExportButton'
 import { useLanguage } from './i18n'
 import { analyzePdfForSignature, type SignaturePlacement } from './utils/pdfAnalysis'
 import { safeGet, safeSet } from './utils/storage'
-import { DEFAULT_TEXT_COLOR } from './utils/constants'
+import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR, type RectTool } from './utils/constants'
 import { isTypingInField } from './utils/keyboard'
 import { moveToStackIndex, reorderElement, type LayerMove } from './utils/layers'
 
@@ -22,6 +22,8 @@ export interface SignatureElement {
   page: number
   fontSize?: number
   color?: string
+  // Rectangles only: drawn as a highlighter (multiply blend) instead of an opaque mask.
+  highlight?: boolean
 }
 
 const SITE_URL = import.meta.env.VITE_SITE_URL as string | undefined
@@ -44,7 +46,7 @@ function App() {
   const [suggestedPlacements, setSuggestedPlacements] = useState<SignaturePlacement[]>([])
   const [zoom, setZoom] = useState(1)
   const [drawingMode, setDrawingMode] = useState(false)
-  const [rectMode, setRectMode] = useState(false)
+  const [rectMode, setRectMode] = useState<RectTool | null>(null)
   const [penColor, setPenColor] = useState(DEFAULT_TEXT_COLOR)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [copiedElement, setCopiedElement] = useState<SignatureElement | null>(null)
@@ -71,7 +73,7 @@ function App() {
   }, [])
 
   const handleDrawingModeOff = useCallback(() => setDrawingMode(false), [])
-  const handleRectModeOff = useCallback(() => setRectMode(false), [])
+  const handleRectModeOff = useCallback(() => setRectMode(null), [])
 
   const hasSignature = useMemo(() => elements.some(e => e.type === 'signature'), [elements])
   const filteredPlacements = useMemo(
@@ -320,7 +322,7 @@ function App() {
           {/* Drawing tools */}
           <div className="flex items-center gap-1.5 border border-gray-200 rounded-lg px-2 py-1">
             <button
-              onClick={() => { setDrawingMode(d => !d); setRectMode(false) }}
+              onClick={() => { setDrawingMode(d => !d); setRectMode(null) }}
               className={`px-2.5 py-1 text-xs sm:text-sm rounded transition-colors cursor-pointer ${
                 drawingMode
                   ? 'bg-blue-100 text-blue-600 font-medium'
@@ -340,17 +342,32 @@ function App() {
             />
             <div className="w-px h-4 bg-gray-200" />
             <button
-              onClick={() => { setRectMode(r => !r); setDrawingMode(false) }}
+              data-tool="mask"
+              onClick={() => { setRectMode(r => r === 'mask' ? null : 'mask'); setDrawingMode(false) }}
               title={t('rect.hint')}
-              aria-pressed={rectMode}
+              aria-pressed={rectMode === 'mask'}
               className={`flex items-center gap-1.5 px-2.5 py-1 text-xs sm:text-sm rounded transition-colors cursor-pointer ${
-                rectMode
+                rectMode === 'mask'
                   ? 'bg-blue-100 text-blue-600 font-medium'
                   : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
               }`}
             >
               <span className="w-3 h-3 shrink-0 bg-white border border-gray-400 inline-block" />
               {t('rect.title')}
+            </button>
+            <button
+              data-tool="highlight"
+              onClick={() => { setRectMode(r => r === 'highlight' ? null : 'highlight'); setDrawingMode(false) }}
+              title={t('highlight.hint')}
+              aria-pressed={rectMode === 'highlight'}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs sm:text-sm rounded transition-colors cursor-pointer ${
+                rectMode === 'highlight'
+                  ? 'bg-blue-100 text-blue-600 font-medium'
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+              }`}
+            >
+              <span className="w-3 h-3 shrink-0 inline-block rounded-sm" style={{ backgroundColor: DEFAULT_HIGHLIGHT_COLOR }} />
+              {t('highlight.title')}
             </button>
           </div>
 

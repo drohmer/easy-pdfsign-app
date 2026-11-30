@@ -27,3 +27,9 @@ export const TEXT_FIELD_X = 0.1
 
 // Default rectangle (mask / highlight) colour — its size is traced by the user
 export const DEFAULT_RECT_COLOR = '#ffffff'
+// Highlighter colour. Highlights are drawn in "multiply" blend mode, like ink
+// on paper: the page's text stays black and only the paper takes the colour.
+export const DEFAULT_HIGHLIGHT_COLOR = '#ffeb3b'
+
+// The two kinds of rectangle traced on the page: an opaque mask, or a highlight.
+export type RectTool = 'mask' | 'highlight'

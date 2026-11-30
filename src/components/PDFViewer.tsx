@@ -8,7 +8,7 @@ import { useScrollAnchor } from '../utils/useScrollAnchor'
 import type { SignatureElement } from '../App'
 import type { SignaturePlacement } from '../utils/pdfAnalysis'
 import { useLanguage } from '../i18n'
-import { DEFAULT_RECT_COLOR, DEFAULT_SIG_WIDTH_DROP } from '../utils/constants'
+import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_RECT_COLOR, DEFAULT_SIG_WIDTH_DROP, type RectTool } from '../utils/constants'
 
 pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
@@ -26,7 +26,7 @@ interface DrawingProps {
   drawingMode: boolean
   penColor: string
   onDrawingModeOff: () => void
-  rectMode: boolean
+  rectMode: RectTool | null
   onRectModeOff: () => void
 }
 
@@ -92,7 +92,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
   // Panning (grab to scroll) — only when zoomed in and not drawing
   const isPanning = useRef(false)
   const panStart = useRef({ x: 0, y: 0, scrollX: 0, scrollY: 0 })
-  const toolActive = drawingMode || rectMode
+  const toolActive = drawingMode || rectMode !== null
 
   useEffect(() => {
     if (toolActive) return
@@ -306,12 +306,14 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
       ...draftToBox(draft),
       content: '',
       page: draft.page,
-      color: DEFAULT_RECT_COLOR,
+      ...(rectMode === 'highlight'
+        ? { color: DEFAULT_HIGHLIGHT_COLOR, highlight: true }
+        : { color: DEFAULT_RECT_COLOR }),
     })
     setRectDraft(null)
     onRectModeOff()
     onSelectElement(id)
-  }, [onAddElement, onRectModeOff, onSelectElement])
+  }, [onAddElement, onRectModeOff, onSelectElement, rectMode])
 
   return (
     <div ref={containerRef} className={`flex flex-col gap-6 ${!toolActive && zoom > 1 ? 'cursor-grab' : ''}`}>
@@ -326,7 +328,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
           >
             <span className="flex items-center gap-2">
               <span className="w-3 h-3 shrink-0 border-2 border-dashed border-white" />
-              {t(rectDraft ? 'rect.step2' : 'rect.step1')}
+              {t(rectDraft ? 'rect.step2' : rectMode === 'highlight' ? 'highlight.step1' : 'rect.step1')}
             </span>
             <button
               onClick={onRectModeOff}
@@ -447,6 +449,7 @@ export const PDFViewer = memo(function PDFViewer({ pdfData, elements, onUpdateEl
                 draft={rectDraft}
                 onDraftChange={setRectDraft}
                 onComplete={handleRectComplete}
+                highlight={rectMode === 'highlight'}
               />
             )}
           </div>

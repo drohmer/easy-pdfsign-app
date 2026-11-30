@@ -348,6 +348,8 @@ export const DraggableElement = memo(function DraggableElement({ element, contai
         top: pixelY,
         ...(isText ? {} : { width: pixelW, height: pixelH }),
         ...(isRect ? { backgroundColor: element.color || DEFAULT_RECT_COLOR } : {}),
+        // Highlighter: multiplied with the page, so its text stays legible.
+        ...(isRect && element.highlight ? { mixBlendMode: 'multiply' as const } : {}),
         // A finger on an element drags it instead of scrolling the page.
         touchAction: 'none',
       }}

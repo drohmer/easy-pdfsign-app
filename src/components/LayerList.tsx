@@ -38,7 +38,7 @@ export function LayerList({ elements, selectedElementId, onSelectElement, onRemo
   const label = (el: SignatureElement) =>
     el.type === 'signature' ? t('layer.signature')
       : el.type === 'drawing' ? t('layer.drawing')
-      : el.type === 'rect' ? t('layer.rect')
+      : el.type === 'rect' ? t(el.highlight ? 'layer.highlight' : 'layer.rect')
       : el.type === 'check' ? '✓'
       : el.type === 'cross' ? '✗'
       : el.content

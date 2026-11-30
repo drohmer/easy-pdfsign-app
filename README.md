@@ -11,6 +11,7 @@ A simple, free and open source web app to sign PDF documents. Everything runs lo
 - **100% local & private** — no server upload, no account, no tracking
 - **Draw on the PDF** — annotate or initial directly on the document
 - **Add text fields** — date, name, location, free text, checkboxes
+- **Mask or highlight areas** — trace a white rectangle to hide something, or a highlight (yellow by default, any colour) that keeps the text readable, on screen and in the exported PDF
 - **Font size & color** adjustable per element
 - **Move, resize, edit** any element freely
 - **Layer order** — the "Added elements" list shows the layers of each page, topmost first: drag a row by its handle (mouse or touch), or use its arrows (Shift+click for all the way); Cmd/Ctrl+[ and Cmd/Ctrl+] act on the selected element; clicking a row selects it, even when hidden under others

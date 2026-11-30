@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { isDegenerate, type RectDraft } from '../utils/rectDraft'
+import { DEFAULT_HIGHLIGHT_COLOR } from '../utils/constants'
 
 interface Props {
   pageNumber: number
@@ -7,6 +8,8 @@ interface Props {
   draft: RectDraft | null
   onDraftChange: (draft: RectDraft | null) => void
   onComplete: (draft: RectDraft) => void
+  // Previews a highlight (yellow, multiplied) rather than a white mask.
+  highlight?: boolean
 }
 
 // Below this distance (in screen pixels) a press-and-release counts as a click
@@ -17,7 +20,7 @@ const CLICK_SLOP_PX = 4
 // traced either by dragging from one corner to the other, or by clicking one
 // corner and then the opposite one; the draft is shared across pages (held by
 // the viewer) so a second click on another page simply restarts there.
-export function RectDrawOverlay({ pageNumber, pageWidth, draft, onDraftChange, onComplete }: Props) {
+export function RectDrawOverlay({ pageNumber, pageWidth, draft, onDraftChange, onComplete, highlight }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const press = useRef<{ id: number; x: number; y: number; second: boolean } | null>(null)
   const draftRef = useRef(draft)
@@ -107,8 +110,9 @@ export function RectDrawOverlay({ pageNumber, pageWidth, draft, onDraftChange, o
     >
       {show && (
         <div
-          className="absolute pointer-events-none border-2 border-dashed border-blue-500 bg-white/70"
+          className={`absolute pointer-events-none border-2 border-dashed border-blue-500 ${highlight ? '' : 'bg-white/70'}`}
           style={{
+            ...(highlight ? { backgroundColor: DEFAULT_HIGHLIGHT_COLOR, mixBlendMode: 'multiply' as const } : {}),
             left: Math.min(draft.x0, draft.x1) * pageWidth,
             top: Math.min(draft.y0, draft.y1) * pageWidth,
             width: Math.abs(draft.x1 - draft.x0) * pageWidth,

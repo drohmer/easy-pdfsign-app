@@ -70,7 +70,10 @@ export function ExportButton({ pdfData, elements, fileName }: Props) {
 
           if (el.type === 'rect') {
             ctx.fillStyle = el.color || DEFAULT_RECT_COLOR
+            // Same blend as on screen for highlights (see DraggableElement).
+            ctx.globalCompositeOperation = el.highlight ? 'multiply' : 'source-over'
             ctx.fillRect(x, y, w, h)
+            ctx.globalCompositeOperation = 'source-over'
           } else if (el.type === 'signature' || el.type === 'drawing') {
             const img = await loadImage(el.content)
             // Preserve aspect ratio like CSS object-contain
