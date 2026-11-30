@@ -9,7 +9,27 @@ export interface SignaturePlacement {
   confidence: 'high' | 'medium' | 'low' | 'none'
   keyword?: string
   matchedText?: string
+  // Set when the keyword is a placeholder inside a drawn box ("Signature"
+  // written in a dashed frame): the box, to fit the signature in it once its
+  // proportions are known (see fitInFrame).
+  frame?: Frame
   debug: string[]
+}
+
+// A rectangle in element coordinates (fractions of the page width).
+export interface Frame { x: number; y: number; width: number; height: number }
+
+// The largest box of proportions `ratio` (height/width) that fits in the
+// frame with a margin, centred in it: where a signature goes in a box.
+export function fitInFrame(frame: Frame, ratio: number): Frame {
+  const width = Math.min(frame.width * 0.85, (frame.height * 0.8) / ratio)
+  const height = width * ratio
+  return {
+    x: frame.x + (frame.width - width) / 2,
+    y: frame.y + (frame.height - height) / 2,
+    width,
+    height,
+  }
 }
 
 interface KeywordDef {
@@ -134,6 +154,67 @@ function getHomogeneity(
   return Math.max(0, 1 - variance / 5000)
 }
 
+/**
+ * Looks for a drawn box around a word (a signature field: "Signature" written
+ * in a frame, dashed or not). From the word, scans outwards in each direction
+ * for the first thin line of dark pixels running along the word; then checks
+ * that the four lines found really run along the whole box, which rules out
+ * the neighbouring text lines a single scan could mistake for an edge.
+ * Coordinates in and out are fractions of the page width.
+ */
+function findEnclosingFrame(
+  canvas: HTMLCanvasElement,
+  pageW: number,
+  word: { x0: number; x1: number; y0: number; y1: number },
+): Frame | null {
+  const ctx = canvas.getContext('2d')!
+  const W = canvas.width, H = canvas.height
+  const data = ctx.getImageData(0, 0, W, H).data
+  const k = pageW * RENDER_SCALE // canvas pixels per unit
+  const dark = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return false
+    const i = (y * W + x) * 4
+    // Light grey dashes count: at this low resolution they come out pale.
+    return (data[i] + data[i + 1] + data[i + 2]) / 3 < 225
+  }
+  const rowFill = (y: number, xa: number, xb: number) => {
+    let n = 0
+    for (let x = xa; x <= xb; x++) if (dark(x, y)) n++
+    return n / Math.max(1, xb - xa + 1)
+  }
+  const colFill = (x: number, ya: number, yb: number) => {
+    let n = 0
+    for (let y = ya; y <= yb; y++) if (dark(x, y)) n++
+    return n / Math.max(1, yb - ya + 1)
+  }
+  const LINE = 0.3 // share of dark pixels for a (possibly dashed) line
+  const x0 = Math.round(word.x0 * k), x1 = Math.round(word.x1 * k)
+  const y0 = Math.round(word.y0 * k), y1 = Math.round(word.y1 * k)
+  const maxH = Math.round(0.45 * k), maxV = Math.round(0.2 * k)
+
+  // First row (or column) along the word that is mostly dark, skipping a
+  // couple of pixels so the word's own glyphs are not taken for an edge.
+  let top = -1, bottom = -1, left = -1, right = -1
+  for (let y = y0 - 2; y >= Math.max(0, y0 - maxV); y--) if (rowFill(y, x0, x1) >= LINE) { top = y; break }
+  for (let y = y1 + 2; y <= Math.min(H - 1, y1 + maxV); y++) if (rowFill(y, x0, x1) >= LINE) { bottom = y; break }
+  for (let x = x0 - 2; x >= Math.max(0, x0 - maxH); x--) if (colFill(x, y0, y1) >= LINE) { left = x; break }
+  for (let x = x1 + 2; x <= Math.min(W - 1, x1 + maxH); x++) if (colFill(x, y0, y1) >= LINE) { right = x; break }
+  if (top < 0 || bottom < 0 || left < 0 || right < 0) return null
+
+  // Each edge must run along the whole side, give or take a pixel.
+  const along = (f: (d: number) => number) => Math.max(f(-1), f(0), f(1))
+  const ok = along(d => rowFill(top + d, left, right)) >= LINE
+    && along(d => rowFill(bottom + d, left, right)) >= LINE
+    && along(d => colFill(left + d, top, bottom)) >= LINE
+    && along(d => colFill(right + d, top, bottom)) >= LINE
+  if (!ok) return null
+
+  const frame = { x: left / k, y: top / k, width: (right - left) / k, height: (bottom - top) / k }
+  // Too small to sign in (a box around a single word, a checkbox...).
+  if (frame.width < 0.12 || frame.height < 0.04) return null
+  return frame
+}
+
 /** Count text boxes overlapping a rectangle */
 function countOverlap(boxes: TextBox[], rx: number, ry: number, rw: number, rh: number): number {
   let count = 0
@@ -255,6 +336,7 @@ export async function analyzePdfForSignature(
       y: number
       score: number
       page: number
+      frame?: Frame
     }> = []
 
     // Cache rendered canvases per page
@@ -329,6 +411,23 @@ export async function analyzePdfForSignature(
             anchorY = Math.min(yFromTop, pageHeightRatio - sigSize.height - 0.01)
           }
 
+          // The keyword written inside a drawn box marks the very spot to sign.
+          const frame = findEnclosingFrame(pageCanvas.canvas, pageCanvas.pageW, {
+            x0: rawX, x1: rawX + textWidthApprox, y0: yFromTop - textHeight, y1: yFromTop,
+          })
+          if (frame) {
+            const fitted = fitInFrame(frame, sigSize.height / sigSize.width)
+            debug.push(`  "${item.str.trim()}": cadre ${frame.width.toFixed(2)}×${frame.height.toFixed(2)} @ x=${frame.x.toFixed(2)} y=${frame.y.toFixed(2)}`)
+            matches.push({
+              keyword: kw.keyword, confidence: kw.confidence, text: item.str.trim(),
+              x: fitted.x, y: fitted.y, score: 0,
+              page: p, frame,
+            })
+            debug.push(`p.${p}: "${item.str.trim()}" → "${kw.keyword}" (${kw.confidence}) dans un cadre`)
+            pageHasMatch = true
+            break
+          }
+
           const best = findClearPosition(
             textBoxes, pageCanvas.canvas, pageCanvas.pageW,
             anchorX, anchorY,
@@ -364,6 +463,9 @@ export async function analyzePdfForSignature(
     if (matches.length > 0) {
       // Sort by score (lower is better), then confidence, then page
       matches.sort((a, b) => {
+        // A keyword in a drawn box beats one next to free space: the box is
+        // where the document asks for the signature.
+        if (!!a.frame !== !!b.frame) return a.frame ? -1 : 1
         if (Math.abs(a.score - b.score) > 10) return a.score - b.score
         const confOrder = { high: 0, medium: 1 }
         if (confOrder[a.confidence] !== confOrder[b.confidence]) return confOrder[a.confidence] - confOrder[b.confidence]
@@ -393,6 +495,7 @@ export async function analyzePdfForSignature(
         confidence: m.confidence,
         keyword: m.keyword,
         matchedText: m.text,
+        frame: m.frame,
         debug,
       }))
     }

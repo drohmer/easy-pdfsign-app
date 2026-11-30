@@ -6,7 +6,7 @@ import { PDFViewer } from './components/PDFViewer'
 import { SignaturePanel } from './components/SignaturePanel'
 import { ExportButton } from './components/ExportButton'
 import { useLanguage } from './i18n'
-import { analyzePdfForSignature, type SignaturePlacement } from './utils/pdfAnalysis'
+import { analyzePdfForSignature, fitInFrame, type SignaturePlacement } from './utils/pdfAnalysis'
 import { safeGet, safeSet } from './utils/storage'
 import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR, type RectTool } from './utils/constants'
 import { isTypingInField } from './utils/keyboard'
@@ -79,9 +79,15 @@ function App() {
   const handleRectModeOff = useCallback(() => setRectMode(null), [])
 
   const hasSignature = useMemo(() => elements.some(e => e.type === 'signature'), [elements])
+  // A spot found in a drawn box is sized to the signature image, so that it
+  // fills the box whatever its proportions.
+  const fittedPlacements = useMemo(
+    () => suggestedPlacements.map(sp => sp.frame ? { ...sp, ...fitInFrame(sp.frame, sigRatio) } : sp),
+    [suggestedPlacements, sigRatio],
+  )
   const filteredPlacements = useMemo(
-    () => hasSignature ? [] : suggestedPlacements,
-    [hasSignature, suggestedPlacements],
+    () => hasSignature ? [] : fittedPlacements,
+    [hasSignature, fittedPlacements],
   )
 
   useEffect(() => {
@@ -449,7 +455,7 @@ function App() {
               onMoveLayer={moveLayerOf}
               onMoveToStackIndex={moveToStack}
               visiblePage={visiblePage}
-              suggestedPlacements={suggestedPlacements}
+              suggestedPlacements={fittedPlacements}
               penColor={penColor}
             />
           </div>
