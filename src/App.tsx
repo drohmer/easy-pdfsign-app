@@ -305,29 +305,36 @@ function App() {
         }
       }}
     >
-      {/* Header — wraps on small screens */}
+      {/* Header. On phones: one row with the menu, the title and the export,
+          then the tools on a single row that scrolls sideways (it used to wrap
+          onto five rows, a quarter of the screen). The order-* classes only
+          apply there; from sm up the DOM order is the layout. */}
       <header className="bg-white border-b border-gray-200 px-3 sm:px-6 py-2 sm:py-3 flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
-        <div className="flex items-center gap-2 sm:gap-4 mr-auto">
+        {/* Sidebar toggle — mobile only */}
+        <button
+          onClick={() => setSidebarOpen(o => !o)}
+          aria-label="Menu"
+          className="order-1 sm:hidden px-3 py-1.5 text-xs border border-gray-300 rounded-lg hover:bg-gray-50 cursor-pointer"
+        >
+          ☰
+        </button>
+        <div className="order-2 sm:order-none flex items-center gap-2 sm:gap-4 mr-auto">
           <h1 className="text-lg sm:text-xl font-bold text-gray-800 whitespace-nowrap">
             {SITE_URL ? <a href={SITE_URL} style={{textDecoration:'none',color:'inherit'}}>Easy-pdfSign</a> : 'Easy-pdfSign'}
           </h1>
           <span className="text-sm text-gray-400 truncate max-w-32 sm:max-w-64 hidden sm:inline">{pdfFile?.name}</span>
           <button
             onClick={handleReset}
-            className="px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm text-gray-600 hover:text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
+            className="hidden sm:inline-block px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm text-gray-600 hover:text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
           >
             {t('app.newPdf')}
           </button>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* Sidebar toggle — mobile only */}
-          <button
-            onClick={() => setSidebarOpen(o => !o)}
-            className="sm:hidden px-3 py-1.5 text-xs border border-gray-300 rounded-lg hover:bg-gray-50 cursor-pointer"
+        <div className="contents sm:flex sm:items-center sm:gap-3 sm:flex-wrap">
+          <div
+            data-tools-row
+            className="order-4 sm:order-none w-full sm:w-auto flex items-center gap-2 sm:gap-3 overflow-x-auto sm:overflow-visible sm:flex-wrap [scrollbar-width:none] [&>*]:shrink-0"
           >
-            ☰
-          </button>
-
           {/* Drawing tools */}
           <div className="flex items-center gap-1.5 border border-gray-200 rounded-lg px-2 py-1">
             <button
@@ -433,15 +440,28 @@ function App() {
             </button>
           </div>
 
+          {/* On phones, the rest of the row (stateless, so simply rendered twice). */}
+          <button
+            onClick={handleReset}
+            className="sm:hidden px-3 py-1.5 text-xs text-gray-600 border border-gray-300 rounded-lg cursor-pointer"
+          >
+            {t('app.newPdf')}
+          </button>
+          <div className="sm:hidden">{langToggle}</div>
+          </div>
+
           {/* Actions */}
-          <ExportButton pdfData={pdfData} elements={elements} fileName={pdfFile?.name || 'signed.pdf'} />
-          {langToggle}
+          <div className="order-3 sm:order-none">
+            <ExportButton pdfData={pdfData} elements={elements} fileName={pdfFile?.name || 'signed.pdf'} />
+          </div>
+          <div className="hidden sm:block">{langToggle}</div>
         </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar — collapsible on mobile */}
-        <aside className={`${sidebarOpen ? 'w-64 sm:w-72' : 'w-0'} bg-white border-r border-gray-200 overflow-y-auto overflow-x-hidden shrink-0 transition-all duration-200`}>
+        {/* Sidebar — collapsible on phones only (the toggle is hidden from sm up,
+            so it must not stay closed there) */}
+        <aside className={`${sidebarOpen ? 'w-64' : 'w-0'} sm:w-72 bg-white border-r border-gray-200 overflow-y-auto overflow-x-hidden shrink-0 transition-all duration-200`}>
           <div className="p-4 min-w-64 sm:min-w-72">
             <SignaturePanel
               signatureImage={signatureImage}
@@ -462,9 +482,6 @@ function App() {
         </aside>
 
         <main className="flex-1 overflow-auto bg-gray-100 p-3 sm:p-6 relative">
-          <p className="fixed bottom-2 left-[60%] -translate-x-1/2 z-10 text-[10px] text-gray-400 flex items-center gap-1 pointer-events-none">
-            <span>&#x1F512;</span> {t('app.security')}
-          </p>
           <PDFViewer
             pdfData={pdfData}
             elements={elements}
@@ -487,6 +504,11 @@ function App() {
             selectedElementId={selectedElementId}
             onSelectElement={setSelectedElementId}
           />
+          {/* Below the pages, in the flow: fixed at the bottom of the screen it
+              covered the side panel's fields on phones and the page itself. */}
+          <p data-privacy-note className="mt-2 text-[10px] text-gray-400 text-center">
+            <span>&#x1F512;</span> {t('app.security')}
+          </p>
           {deletedToast !== null && (
             <div
               data-undo-toast
